@@ -1,6 +1,7 @@
 package io.hapticlabs.xmlplayer
 
 import android.os.VibrationEffect
+import io.hapticlabs.engine.FrequencyRange
 import java.io.IOException
 
 /**
@@ -19,7 +20,7 @@ internal class FakeVibrator(
     val filesParsedWithAndroid = mutableListOf<String>()
 
     override val resonantFrequencyHz = 170.0
-    override val sharpnessFrequenciesHz = 100.0..300.0
+    override val frequencyRange = FrequencyRange(100.0, 300.0)
 
     override fun durationMillisOf(primitive: Primitive): Long =
         primitiveDurationsMillis[primitive] ?: primitive.estimatedDurationMillis

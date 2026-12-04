@@ -46,7 +46,8 @@ class XmlTranscoderTest {
                         Segment(30, 51 / 255f, 51 / 255f, false),
                         silentEnd
                     ),
-                    listOf(Segment(100, 170f, 170f, false), Segment(50, 170f, 170f, false), Segment(30, 170f, 170f, false))
+                    // 170 Hz, in the device's 100 to 300 Hz
+                    listOf(Segment(100, 0.35f, 0.35f, false), Segment(50, 0.35f, 0.35f, false), Segment(30, 0.35f, 0.35f, false))
                 )
             ),
             content.layers
@@ -60,10 +61,10 @@ class XmlTranscoderTest {
         val content = contentOf(
             effect(
                 """
-                <waveform-envelope-effect initialFrequencyHz="60">
-                  <control-point amplitude="0.2" frequencyHz="80" durationMs="50" />
-                  <control-point amplitude="0.2" frequencyHz="150.5" durationMs="20" />
-                  <control-point amplitude="1" frequencyHz="150.5" durationMs="10" />
+                <waveform-envelope-effect initialFrequencyHz="150">
+                  <control-point amplitude="0.2" frequencyHz="200" durationMs="50" />
+                  <control-point amplitude="0.2" frequencyHz="250" durationMs="20" />
+                  <control-point amplitude="1" frequencyHz="250" durationMs="10" />
                 </waveform-envelope-effect>
                 """
             )
@@ -79,7 +80,7 @@ class XmlTranscoderTest {
                         Segment(10, 0.2f, 1f, true),
                         silentEnd
                     ),
-                    listOf(Segment(50, 60f, 80f, true), Segment(20, 80f, 150.5f, true), Segment(10, 150.5f, 150.5f, false))
+                    listOf(Segment(50, 0.25f, 0.5f, true), Segment(20, 0.5f, 0.75f, true), Segment(10, 0.75f, 0.75f, false))
                 )
             ),
             content.layers
@@ -92,11 +93,11 @@ class XmlTranscoderTest {
             effect("""<waveform-envelope-effect><control-point amplitude="1" frequencyHz="120" durationMs="10" /></waveform-envelope-effect>""")
         )
 
-        assertEquals(listOf(Segment(10, 120f, 120f, false)), content.layers.single().frequency)
+        assertEquals(listOf(Segment(10, 0.1f, 0.1f, false)), content.layers.single().frequency)
     }
 
     @Test
-    fun mapsSharpnessOntoTheFrequenciesOfTheDevice() {
+    fun forwardsSharpnessAsTheFrequency() {
         val content = contentOf(
             effect(
                 """
@@ -109,18 +110,28 @@ class XmlTranscoderTest {
         )
 
         assertEquals(
-            listOf(Segment(10, 100f, 200f, true), Segment(10, 200f, 300f, true)),
+            listOf(Segment(10, 0f, 0.5f, true), Segment(10, 0.5f, 1f, true)),
             content.layers.single().frequency
         )
     }
 
     @Test
-    fun keepsHighFrequencies() {
+    fun clampsHertzToTheFrequencyRangeOfTheDevice() {
         val content = contentOf(
-            effect("""<waveform-envelope-effect><control-point amplitude="1" frequencyHz="1000" durationMs="10" /></waveform-envelope-effect>""")
+            effect(
+                """
+                <waveform-envelope-effect initialFrequencyHz="50">
+                  <control-point amplitude="1" frequencyHz="120" durationMs="10" />
+                  <control-point amplitude="1" frequencyHz="1000" durationMs="10" />
+                </waveform-envelope-effect>
+                """
+            )
         )
 
-        assertEquals(listOf(Segment(10, 1000f, 1000f, false)), content.layers.single().frequency)
+        assertEquals(
+            listOf(Segment(10, 0f, 0.1f, true), Segment(10, 0.1f, 1f, true)),
+            content.layers.single().frequency
+        )
     }
 
     @Test
@@ -130,7 +141,7 @@ class XmlTranscoderTest {
             <hapticPattern version="2.0">
               <hapticEffect>
                 <event startTimeMillis="10">
-                  <advancedEnvelope><controlPoint amplitude="1" frequencyHz="100" durationMillis="10" /></advancedEnvelope>
+                  <advancedEnvelope><controlPoint amplitude="1" frequencyHz="150" durationMillis="10" /></advancedEnvelope>
                 </event>
                 <event startTimeMillis="50">
                   <advancedEnvelope><controlPoint amplitude="0.2" frequencyHz="200" durationMillis="10" /></advancedEnvelope>
@@ -151,10 +162,10 @@ class XmlTranscoderTest {
                         silentEnd
                     ),
                     listOf(
-                        Segment(10, 100f, 100f, false),
-                        Segment(10, 100f, 100f, false),
-                        Segment(30, 100f, 100f, false),
-                        Segment(10, 200f, 200f, false)
+                        Segment(10, 0.25f, 0.25f, false),
+                        Segment(10, 0.25f, 0.25f, false),
+                        Segment(30, 0.25f, 0.25f, false),
+                        Segment(10, 0.5f, 0.5f, false)
                     )
                 )
             ),
@@ -176,7 +187,7 @@ class XmlTranscoderTest {
         )
 
         assertEquals(
-            listOf(HapticPulse(20, 0.5f, 80f), HapticPulse(60, 1f, 150f), HapticPulse(107, 0.25f, 250f)),
+            listOf(HapticPulse(20, 0.5f, 0f), HapticPulse(60, 1f, 0.5f), HapticPulse(107, 0.25f, 1f)),
             content.pulses
         )
         assertEquals(emptyList<Layer>(), content.layers)
@@ -191,7 +202,7 @@ class XmlTranscoderTest {
             FakeVibrator(mapOf(Primitive.TICK to 3))
         )
 
-        assertEquals(listOf(HapticPulse(0, 1f, 250f), HapticPulse(3, 1f, 250f)), content.pulses)
+        assertEquals(listOf(HapticPulse(0, 1f, 1f), HapticPulse(3, 1f, 1f)), content.pulses)
     }
 
     @Test
@@ -203,7 +214,7 @@ class XmlTranscoderTest {
         // After the click's 12 ms and a pause, then after the thud's 300 ms
         assertEquals(listOf(Triple(22L, 300L, 0.5f), Triple(322L, 150L, 1f)), described(content.deviceEffects))
         // The click is a pulse
-        assertEquals(listOf(HapticPulse(0, 1f, 150f)), content.pulses)
+        assertEquals(listOf(HapticPulse(0, 1f, 0.5f)), content.pulses)
     }
 
     @Test
@@ -299,7 +310,7 @@ class XmlTranscoderTest {
 
         assertEquals(50L, loop.startMillis)
         assertEquals(200L, loop.cycleMillis)
-        assertEquals(listOf(HapticPulse(10, 1f, 150f)), loop.pulses)
+        assertEquals(listOf(HapticPulse(10, 1f, 0.5f)), loop.pulses)
     }
 
     @Test

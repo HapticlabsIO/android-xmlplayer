@@ -24,11 +24,13 @@ Files with either root tag, `vibration-effect` or `hapticPattern`, as Android's 
 |---|---|---|
 | `waveform-effect` | | Amplitude steps at the device's resonant frequency. `amplitude="default"` is the full amplitude |
 | `waveform-envelope-effect` | `advancedEnvelope` | Amplitudes and frequencies fading from control point to control point, starting silent |
-| `basic-envelope-effect` | `basicEnvelope` | The same, with the sharpness as a frequency: 0 is the lowest and 1 the highest frequency the device plays, where it tells (Android 16 and later), otherwise 80 Hz and 230 Hz |
-| `primitive-effect` named `click`, `tick` or `low_tick` | `preset` | A pulse: one period at 150 Hz, 250 Hz or 80 Hz, with the `scale` as its amplitude. Haptic support levels 1, 2 and 4 play it as that primitive |
+| `basic-envelope-effect` | `basicEnvelope` | The same, with the sharpness as the frequency |
+| `primitive-effect` named `click`, `tick` or `low_tick` | `preset` | A pulse: one period at 155 Hz, 230 Hz or 80 Hz, with the `scale` as its amplitude. Haptic support levels 1, 2 and 4 play it as that primitive |
 | `primitive-effect` of another name | | The device's own effect, see [below](#the-devices-own-effects) |
 | `predefined-effect` | | The device's own effect |
 | `repeating` in a `waveform-effect`, `repeating-effect` | `hapticEffect` with `repetitions="-1"` | [Repeats](#what-repeats) until the playback is aborted |
+
+Frequencies play as [the engine's](https://github.com/HapticlabsIO/android-haptics-engine#playing-a-format), from 0 for the lowest the device plays to 1 for the highest, as sharpness is. Frequencies in hertz, the resonant one included, map onto that range: as far as the device tells it (Android 16 and later), otherwise 80 Hz to 230 Hz, as `frequencyRange` reports it. Those outside of it play at its closer end.
 
 What follows another effect starts where that one ends, after its `delayMs`, or at its `startTimeMs` or `startTimeMillis`. Where that depends on how long a primitive lasts, it's as long as the device plays it, where it tells (Android 12 and later), otherwise as long as Android estimates.
 
@@ -50,7 +52,7 @@ The primitives `slow_rise`, `quick_rise`, `quick_fall`, `spin` and `thud`, and t
 
 - While one plays, the rest of the haptics pauses, as for a pulse. A pulse or effect that starts during it interrupts it.
 - `amplitudeScale` multiplies the `scale` of primitives, up to 1. Predefined effects keep their strength unless it is 0.
-- `frequencyScale` leaves them as they are. `durationScale` moves when they start, but not how long they last.
+- `frequencyOffset` leaves them as they are. `durationScale` moves when they start, but not how long they last.
 - Primitives the device doesn't support play as short amplitude steps. Predefined effects need Android 10.
 
 ### What repeats
@@ -98,12 +100,13 @@ val abort = xmlPlayer.play("haptics/buzz.xml", amplitudeScale = 0.5) { /* comple
 
 | Function | Does |
 |---|---|
-| `play(path, hapticSupportLevel, seekMillis, amplitudeScale, frequencyScale, durationScale, audioVolume, startCallback, completionCallback)` | Plays a file from the assets or the filesystem, and returns what aborts the playback |
+| `play(path, hapticSupportLevel, seekMillis, amplitudeScale, frequencyOffset, durationScale, audioVolume, startCallback, completionCallback)` | Plays a file from the assets or the filesystem, and returns what aborts the playback |
 | `preload(path, hapticSupportLevel, loadedCallback)` | Loads a file for low-latency playback and keeps it in memory |
 | `unload(path, hapticSupportLevel)`, `unloadAll()` | Unloads preloaded files. `unloadAll` leaves the files of other players loaded |
 | `clearCache()` | Deletes the rendered OGGs and extracted media audio, those of other players too |
 | `getMetadata(path, metadataCallback)` | Gets the linked media, the duration and whether the media has audio and video, or `null` for a file that can't be read or isn't valid |
 | `hapticsCapabilities` | The haptic capabilities of the device, including its `hapticSupportLevel` |
+| `frequencyRange` | The frequencies in hertz that frequencies of 0 and of 1 play at, and conversions from and to hertz |
 
 ## Video views
 

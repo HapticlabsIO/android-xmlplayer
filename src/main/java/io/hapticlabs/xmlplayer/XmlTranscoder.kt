@@ -12,10 +12,11 @@ import io.hapticlabs.engine.Segment
 /**
  * Turns vibration XML into what the engine plays.
  *
- * Waveform entries and envelopes become a layer of amplitudes and frequencies. The click, tick and
- * low tick primitives become pulses, which the engine plays as these primitives, and renders into
- * OGGs. The other primitives and the predefined effects become device effects, as only the device
- * knows how they vibrate.
+ * Waveform entries and envelopes become a layer of amplitudes and frequencies, those in hertz
+ * mapped onto the device's frequency range like sharpness. The click, tick and low tick primitives
+ * become pulses, which the engine plays as these primitives, and renders into OGGs. The other
+ * primitives and the predefined effects become device effects, as only the device knows how they
+ * vibrate.
  */
 internal class XmlTranscoder(private val vibrator: DeviceVibrator) {
     /**
@@ -56,11 +57,11 @@ internal class XmlTranscoder(private val vibrator: DeviceVibrator) {
                 is StepEvent -> vibrations.add(placed.startMillis, listOf(stretchOf(event)))
                 is EnvelopeEvent -> vibrations.add(placed.startMillis, stretchesOf(event))
                 is PrimitiveEvent -> {
-                    val pulseFrequencyHz = PULSE_FREQUENCIES_HZ[event.primitive]
+                    val pulseFrequency = PULSE_FREQUENCIES[event.primitive]
                     when {
                         // Nothing to feel, while what follows still waits for it
                         event.scale <= 0 -> {}
-                        pulseFrequencyHz != null -> pulses += HapticPulse(placed.startMillis, event.scale, pulseFrequencyHz)
+                        pulseFrequency != null -> pulses += HapticPulse(placed.startMillis, event.scale, pulseFrequency)
                         else -> deviceEffects += deviceEffectOf(event, placed)
                     }
                 }
@@ -94,8 +95,8 @@ internal class XmlTranscoder(private val vibrator: DeviceVibrator) {
         }
 
     private fun stretchOf(step: StepEvent): Stretch {
-        val frequencyHz = vibrator.resonantFrequencyHz.toFloat()
-        return Stretch(step.durationMillis, step.amplitude, step.amplitude, frequencyHz, frequencyHz)
+        val frequency = vibrator.frequencyRange.frequencyOf(vibrator.resonantFrequencyHz).toFloat()
+        return Stretch(step.durationMillis, step.amplitude, step.amplitude, frequency, frequency)
     }
 
     /**
@@ -104,48 +105,52 @@ internal class XmlTranscoder(private val vibrator: DeviceVibrator) {
      */
     private fun stretchesOf(envelope: EnvelopeEvent): List<Stretch> {
         var amplitude = 0f
-        var frequencyHz = frequencyHzOf(envelope.initialPitch ?: envelope.points.first().pitch, envelope.pitchUnit)
+        var frequency = frequencyOf(envelope.initialPitch ?: envelope.points.first().pitch, envelope.pitchUnit)
         return envelope.points.map { point ->
             val stretch = Stretch(
                 point.durationMillis,
                 amplitude,
                 point.amplitude,
-                frequencyHz,
-                frequencyHzOf(point.pitch, envelope.pitchUnit)
+                frequency,
+                frequencyOf(point.pitch, envelope.pitchUnit)
             )
             amplitude = stretch.endAmplitude
-            frequencyHz = stretch.endFrequencyHz
+            frequency = stretch.endFrequency
             stretch
         }
     }
 
-    private fun frequencyHzOf(pitch: Float, unit: PitchUnit): Float = when (unit) {
-        PitchUnit.HERTZ -> pitch
-        PitchUnit.SHARPNESS -> {
-            val frequencies = vibrator.sharpnessFrequenciesHz
-            (frequencies.start + pitch * (frequencies.endInclusive - frequencies.start)).toFloat()
-        }
+    /**
+     * @return [pitch] as the engine's frequency, from 0 to 1. Hertz outside of the device's range
+     * are at its closer end
+     */
+    private fun frequencyOf(pitch: Float, unit: PitchUnit): Float = when (unit) {
+        PitchUnit.HERTZ -> vibrator.frequencyRange.frequencyOf(pitch.toDouble()).toFloat()
+        // Spans the device's frequency range like the engine's frequency
+        PitchUnit.SHARPNESS -> pitch
     }
 
     private companion object {
         /**
-         * The frequency of the pulse that each of the primitives the engine plays pulses as becomes,
-         * within the frequencies the engine plays as that primitive. A pulse lasts one period, about
-         * as long as devices play the primitive.
+         * The frequency of the pulse that each of the primitives the engine plays pulses as becomes:
+         * the lowest, middle and highest, within the frequencies the engine plays as that primitive.
+         * A pulse lasts one period, of 80 Hz, 155 Hz and 230 Hz on every device, about as long as
+         * devices play the primitive.
          */
-        val PULSE_FREQUENCIES_HZ = mapOf(Primitive.LOW_TICK to 80f, Primitive.CLICK to 150f, Primitive.TICK to 250f)
+        val PULSE_FREQUENCIES = mapOf(Primitive.LOW_TICK to 0f, Primitive.CLICK to 0.5f, Primitive.TICK to 1f)
     }
 }
 
 /**
- * Vibration changing linearly, or not at all, over [durationMillis]. Amplitudes are from 0 to 1.
+ * Vibration changing linearly, or not at all, over [durationMillis]. Amplitudes and frequencies are
+ * from 0 to 1, as the engine takes them.
  */
 private class Stretch(
     val durationMillis: Long,
     val startAmplitude: Float,
     val endAmplitude: Float,
-    val startFrequencyHz: Float,
-    val endFrequencyHz: Float
+    val startFrequency: Float,
+    val endFrequency: Float
 )
 
 /**
@@ -169,17 +174,17 @@ private class VibrationLayerBuilder {
         check(silenceMillis >= 0) { "Vibrations overlap: one starts at $startMillis ms, before $endMillis ms" }
         if (silenceMillis > 0) {
             // The frequency waits where it was, or where it starts
-            val heldFrequencyHz = frequency.lastOrNull()?.endValue ?: first.startFrequencyHz
+            val heldFrequency = frequency.lastOrNull()?.endValue ?: first.startFrequency
             amplitude += Segment(silenceMillis, 0f, 0f, false)
-            frequency += Segment(silenceMillis, heldFrequencyHz, heldFrequencyHz, false)
+            frequency += Segment(silenceMillis, heldFrequency, heldFrequency, false)
         }
         for (stretch in played) {
             amplitude += Segment(stretch.durationMillis, stretch.startAmplitude, stretch.endAmplitude, stretch.startAmplitude != stretch.endAmplitude)
             frequency += Segment(
                 stretch.durationMillis,
-                stretch.startFrequencyHz,
-                stretch.endFrequencyHz,
-                stretch.startFrequencyHz != stretch.endFrequencyHz
+                stretch.startFrequency,
+                stretch.endFrequency,
+                stretch.startFrequency != stretch.endFrequency
             )
         }
         endMillis = startMillis + played.sumOf { it.durationMillis }

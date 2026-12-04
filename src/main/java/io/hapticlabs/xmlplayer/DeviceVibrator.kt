@@ -3,6 +3,7 @@ package io.hapticlabs.xmlplayer
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
+import io.hapticlabs.engine.FrequencyRange
 import io.hapticlabs.hapticlabsplayer.core.HapticDevice
 import io.hapticlabs.hapticlabsplayer.core.HapticPrimitive
 import io.hapticlabs.hapticlabsplayer.core.getVibrator
@@ -15,8 +16,8 @@ internal interface DeviceVibrator {
     /** The frequency that waveform effects, which set none, vibrate at, in hertz */
     val resonantFrequencyHz: Double
 
-    /** The frequencies that a sharpness of 0 and of 1 map to, in hertz */
-    val sharpnessFrequenciesHz: ClosedFloatingPointRange<Double>
+    /** What the engine plays frequencies from 0 to 1 at, which sharpness spans too */
+    val frequencyRange: FrequencyRange
 
     /**
      * @return How long the device plays [primitive], in milliseconds
@@ -59,19 +60,7 @@ internal class SystemVibrator(context: Context) : DeviceVibrator {
     override val resonantFrequencyHz: Double =
         device.capabilities.resonantFrequency.takeIf { it.isFinite() && it > 0 }?.toDouble() ?: DEFAULT_RESONANT_FREQUENCY_HZ
 
-    override val sharpnessFrequenciesHz: ClosedFloatingPointRange<Double> = frequencyRangeHz() ?: DEFAULT_SHARPNESS_FREQUENCIES_HZ
-
-    /**
-     * @return The frequencies the device tells that it plays, or null if it doesn't tell
-     */
-    private fun frequencyRangeHz(): ClosedFloatingPointRange<Double>? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) {
-            return null
-        }
-        val profile = device.capabilities.frequencyResponse ?: return null
-        val range = profile.minFrequencyHz.toDouble()..profile.maxFrequencyHz.toDouble()
-        return range.takeIf { it.start > 0 && it.start < it.endInclusive }
-    }
+    override val frequencyRange = FrequencyRange.of(device.capabilities)
 
     override fun durationMillisOf(primitive: Primitive): Long {
         // 0 for primitives the device doesn't support, which then play as a fallback that lasts as
@@ -143,8 +132,5 @@ internal class SystemVibrator(context: Context) : DeviceVibrator {
     private companion object {
         /** Typical of the actuators of phones, for devices that don't tell theirs */
         const val DEFAULT_RESONANT_FREQUENCY_HZ = 150.0
-
-        /** Like hab-to-android-xml maps frequencies onto sharpness, for devices that don't tell theirs */
-        val DEFAULT_SHARPNESS_FREQUENCIES_HZ = 80.0..230.0
     }
 }

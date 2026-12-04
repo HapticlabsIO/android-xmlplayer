@@ -24,10 +24,8 @@ class SystemVibratorTest {
     private val vibrator = SystemVibrator(InstrumentationRegistry.getInstrumentation().targetContext)
 
     @Test
-    fun tellsTheFrequenciesToPlayAt() {
+    fun tellsTheResonantFrequency() {
         assertTrue("${vibrator.resonantFrequencyHz} Hz", vibrator.resonantFrequencyHz > 0)
-        val sharpnessFrequencies = vibrator.sharpnessFrequenciesHz
-        assertTrue("$sharpnessFrequencies", sharpnessFrequencies.start > 0 && sharpnessFrequencies.start < sharpnessFrequencies.endInclusive)
     }
 
     @Test

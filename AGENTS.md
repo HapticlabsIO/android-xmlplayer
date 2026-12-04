@@ -21,7 +21,7 @@ In `src/main/java/io/hapticlabs/xmlplayer/`, in the order a file passes through:
 
 - Android's parsers are the reference for what's valid, so that a file that plays here also loads with `parseFromXml`, and each part of a file holds one kind of effect: `com/android/internal/vibrator/persistence/` for `vibration-effect` and `persistencev2/` for `hapticPattern`, in the SDK's sources (`$ANDROID_HOME/sources/android-*`). The exceptions are DOCTYPEs and `vendor-effect`, which are rejected here. Android checks overlaps with every device-defined effect lasting 1 ms, and so does `requireNoOverlap`.
 - The parser uses `javax.xml.parsers`, not Android's `XmlPullParser`, so that it runs in JVM unit tests. Keep `android.*` out of the parser, the timeline and the transcoder, apart from the `VibrationEffect` type that `DeviceVibrator` returns.
-- Events on Android's timeline are whole milliseconds, amplitudes from 0 to 1 and frequencies in hertz, as the engine's layers and pulses take them, so they pass through unconverted.
+- Events on Android's timeline are whole milliseconds and amplitudes from 0 to 1, as the engine's layers and pulses take them, so they pass through unconverted. So does sharpness, as the engine's frequencies span the device's range from 0 to 1 too. Frequencies in hertz convert with the engine's `FrequencyRange.of(capabilities)`, as `XmlPlayer` creates its format before its `frequencyRange` exists.
 - The public API has to stay callable from Java, like the engine's.
 
 ## About Hapticlabs
