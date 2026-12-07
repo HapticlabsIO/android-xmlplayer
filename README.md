@@ -6,7 +6,7 @@ It reads the files itself, so it also plays them on Android versions and devices
 
 ## Library installation
 
-The library isn't on Maven Central yet. Once it is, add it to your app level `build.gradle.kts`' `dependencies`:
+Add it to your app level `build.gradle.kts`' `dependencies`:
 
 ```kotlin
 dependencies {
@@ -114,7 +114,17 @@ val abort = xmlPlayer.play("haptics/buzz.xml", amplitudeScale = 0.5) { /* comple
 
 ## Development
 
-- `haptics-engine` isn't on Maven Central yet, so build against a checkout of [android-haptics-engine](https://github.com/HapticlabsIO/android-haptics-engine): pass its path, as in `./gradlew -PhapticsEngineDir=../android-haptics-engine assembleRelease`, or set the property in `~/.gradle/gradle.properties`. While that checkout pins a `hapticlabsplayer-core` version that isn't released yet, also pass `-PhapticlabsAndroidPackageDir=` with a checkout of [HapticlabsAndroidPackage](https://github.com/HapticlabsIO/android-example) and its submodules.
+- To build against a checkout of [android-haptics-engine](https://github.com/HapticlabsIO/android-haptics-engine) instead of the published `haptics-engine`, for changes not released yet, pass its path, as in `./gradlew -PhapticsEngineDir=../android-haptics-engine assembleRelease`, or set the property in `~/.gradle/gradle.properties`. While that checkout pins a `hapticlabsplayer-core` version that isn't released yet, also pass `-PhapticlabsAndroidPackageDir=` with a checkout of [HapticlabsAndroidPackage](https://github.com/HapticlabsIO/android-example) and its submodules. Gradle doesn't allow different plugin versions in one build, so change the Android Gradle plugin and Kotlin versions in `gradle/libs.versions.toml` together with the engine's.
 - `./gradlew testDebugUnitTest` runs the unit tests. They cover parsing and validating both kinds of files, the timeline of their effects, and what they play as.
 - `./gradlew connectedDebugAndroidTest` runs the instrumentation tests on a device or emulator. They play each kind of effect on every haptic support level, with media and on repeat, so the device vibrates and plays a tone. Where the device has `VibrationEffect.parseFromXml`, they also check that Android reads the files they play.
+- [The CI workflow](.github/workflows/ci.yml) builds, lints, runs the unit tests, compiles the instrumentation tests and stages the publication for each pull request to `main`.
 - [android-xmlplayer-example](https://github.com/HapticlabsIO/android-xmlplayer-example) is the example app.
+
+## Releasing
+
+A new `version` in [gradle.properties](gradle.properties) on `main` gets released by [the release workflow](.github/workflows/release.yml): it deploys the library to Maven Central with JReleaser, then tags the commit and creates a GitHub release. A deploy that fails leaves no tag, so running the workflow manually on `main` retries it. A version on Maven Central can't be removed or replaced. The deploy needs these secrets, the same as `haptics-engine`'s:
+
+| Secret | Content |
+|---|---|
+| `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` | Maven Central Portal user token for the `io.hapticlabs` namespace |
+| `GPG_PUBLIC_KEY`, `GPG_SECRET_KEY`, `GPG_PASSPHRASE` | Armored key pair and passphrase to sign the artifacts with |

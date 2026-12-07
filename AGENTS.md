@@ -4,8 +4,9 @@ Android library `io.hapticlabs:xmlplayer`, which plays Android's vibration XML f
 
 ## Commands
 
-- `./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin -PhapticsEngineDir=<android-haptics-engine checkout>` runs the JVM unit tests and lint, and compiles the instrumented tests. The engine isn't on Maven Central yet, so `hapticsEngineDir` is needed. Add `-PhapticlabsAndroidPackageDir=<HapticlabsAndroidPackage checkout>` while the engine pins a hapticlabsplayer-core version that isn't released yet, and `--offline` once Gradle's caches are warm.
-- `./gradlew connectedDebugAndroidTest` with the same properties runs the instrumented tests on a connected device, which vibrates and plays a tone. They build the engine's native code, which fetches libogg, libvorbis and Sonic from GitHub. `playsWhatAndroidsParserReads` is skipped unless the device has `VibrationEffect.parseFromXml` (SDK 37.2). On such a device, `adb shell cmd vibrator_manager xml -B '<the XML>'` also feeds a file to Android's parser.
+- `./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin` runs the JVM unit tests and lint, and compiles the instrumented tests, against the engine released on Maven Central. `-PhapticsEngineDir=<android-haptics-engine checkout>` builds against a checkout of the engine instead, for changes not released yet, which builds its native code and fetches libogg, libvorbis and Sonic from GitHub. Add `-PhapticlabsAndroidPackageDir=<HapticlabsAndroidPackage checkout>` while that checkout pins a hapticlabsplayer-core version that isn't released yet. `--offline` once Gradle's caches are warm.
+- `./gradlew connectedDebugAndroidTest` runs the instrumented tests on a connected device, which vibrates and plays a tone. `playsWhatAndroidsParserReads` is skipped unless the device has `VibrationEffect.parseFromXml` (SDK 37.2). On such a device, `adb shell cmd vibrator_manager xml -B '<the XML>'` also feeds a file to Android's parser.
+- A new `version` in `gradle.properties` on main is released to Maven Central by `.github/workflows/release.yml`, a copy of android-haptics-engine's, as public repos can't call the private HapticlabsIO/workflows. A released version can't be replaced. CI runs on pull requests, without a device.
 
 ## Layout
 
