@@ -9,12 +9,14 @@ import io.hapticlabs.engine.HapticPlayer
  * reads, with either root tag, `vibration-effect` or `hapticPattern`. It reads the files itself, so
  * it plays them on Android versions without `parseFromXml` too. Where Android has it, files play as
  * Android plays them on levels 1, 2 and 4 that aren't below the device's, while a playback is
- * unscaled, from the start and the only one playing, and files Android rejects don't play.
+ * unscaled, from the start and the only one playing, unless the device can't play all of them,
+ * which Android would play nothing of. Files Android rejects don't play.
  *
  * Waveform and envelope effects play as amplitudes and frequencies on every haptic support level.
  * Sharpness plays as the engine's frequency, and frequencies in hertz map onto [frequencyRange]
- * like it. The click, tick and low tick primitives and presets play as these primitives on levels
- * 1, 2 and 4, and as a period of vibration in the OGGs of level 3. The other primitives and the
+ * like it. The click, tick and low tick primitives and presets play as pulses: on levels 1, 2 and
+ * 4 as short bursts, or as these primitives if `play` is asked for accurate pulses, and as a period
+ * of vibration in the OGGs of level 3. The other primitives and the
  * predefined effects play as the device plays them on levels 1, 2 and 4: `frequencyOffset` and
  * `durationScale` leave them as they are, and level 3 doesn't play them. Vendor effects aren't
  * supported.

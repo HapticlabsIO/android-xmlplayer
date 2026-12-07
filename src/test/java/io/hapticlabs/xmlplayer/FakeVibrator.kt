@@ -10,10 +10,13 @@ import java.io.IOException
  * files parsed with Android, whose parser it doesn't have.
  *
  * @param androidRejects Whether Android rejects the files it parses, as if it had a parser
+ * @param unsupportedPrimitives The primitives it doesn't play itself
  */
 internal class FakeVibrator(
     private val primitiveDurationsMillis: Map<Primitive, Long> = emptyMap(),
-    private val androidRejects: Boolean = false
+    private val androidRejects: Boolean = false,
+    override val supportsEnvelopeEffects: Boolean = true,
+    private val unsupportedPrimitives: Set<Primitive> = emptySet()
 ) : DeviceVibrator {
     val createdPrimitives = mutableListOf<Pair<Primitive, Float>>()
     val createdPredefinedEffects = mutableListOf<PredefinedEffect>()
@@ -21,6 +24,8 @@ internal class FakeVibrator(
 
     override val resonantFrequencyHz = 170.0
     override val frequencyRange = FrequencyRange(100.0, 300.0)
+
+    override fun supports(primitive: Primitive): Boolean = primitive !in unsupportedPrimitives
 
     override fun durationMillisOf(primitive: Primitive): Long =
         primitiveDurationsMillis[primitive] ?: primitive.estimatedDurationMillis

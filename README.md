@@ -2,7 +2,7 @@
 
 `xmlplayer` plays Android's vibration XML files, the format that [`VibrationEffect.parseFromXml`](https://developer.android.com/reference/android/os/VibrationEffect#parseFromXml(java.io.InputStream)) reads: haptics, together with the audio of linked media such as videos. It builds on [`haptics-engine`](https://github.com/HapticlabsIO/android-haptics-engine), which plays, mixes, renders and caches what the files decode to.
 
-It reads the files itself, so it also plays them on Android versions and devices without `parseFromXml`, down to API level 24. Where Android has `parseFromXml` (SDK 37.2), files play as Android plays what it reads from them on haptic support levels 1, 2 and 4, unless you pass a level below the device's, as long as a playback isn't scaled or sought into and no other haptics play along. Once another playback starts along, the rest of it plays as described below. Files that Android's parser rejects don't play there.
+It reads the files itself, so it also plays them on Android versions and devices without `parseFromXml`, down to API level 24. Where Android has `parseFromXml` (SDK 37.2), files play as Android plays what it reads from them on haptic support levels 1, 2 and 4, unless you pass a level below the device's, as long as a playback isn't scaled or sought into and no other haptics play along. Once another playback starts along, the rest of it plays as described below. Files that Android's parser rejects don't play there. Files that the device can't play all of play as described below from the start, as Android would drop them whole: those with an envelope on a device without envelope effects, with a frequency in hertz outside of the device's range, or with a primitive the device doesn't support.
 
 ## Library installation
 
@@ -25,7 +25,7 @@ Files with either root tag, `vibration-effect` or `hapticPattern`, as Android's 
 | `waveform-effect` | | Amplitude steps at the device's resonant frequency. `amplitude="default"` is the full amplitude |
 | `waveform-envelope-effect` | `advancedEnvelope` | Amplitudes and frequencies fading from control point to control point, starting silent |
 | `basic-envelope-effect` | `basicEnvelope` | The same, with the sharpness as the frequency |
-| `primitive-effect` named `click`, `tick` or `low_tick` | `preset` | A pulse: one period at 155 Hz, 230 Hz or 80 Hz, with the `scale` as its amplitude. Haptic support levels 1, 2 and 4 play it as that primitive |
+| `primitive-effect` named `click`, `tick` or `low_tick` | `preset` | A pulse: one period at 155 Hz, 230 Hz or 80 Hz, with the `scale` as its amplitude. Haptic support levels 1, 2 and 4 play it as a short burst, or as that primitive with `play`'s `accuratePulses` |
 | `primitive-effect` of another name | | The device's own effect, see [below](#the-devices-own-effects) |
 | `predefined-effect` | | The device's own effect |
 | `repeating` in a `waveform-effect`, `repeating-effect` | `hapticEffect` with `repetitions="-1"` | [Repeats](#what-repeats) until the playback is aborted |
@@ -44,13 +44,13 @@ How the haptics then play depends on the haptic support level: the device's `hap
 | 1 | Turned on while the mixed amplitude isn't 0 | Played alongside |
 | 2 | Amplitude steps following the mixed amplitude | Played alongside |
 | 3 | An OGG with the haptics and the media audio | In the OGG |
-| 4 | Envelope effects following the mixed amplitude and frequency | Played alongside |
+| 4 | Envelope effects following the mixed amplitude and frequency, or the haptics engine of the OS on the devices that have one | Played alongside |
 
 ### The device's own effects
 
 The primitives `slow_rise`, `quick_rise`, `quick_fall`, `spin` and `thud`, and the predefined effects `tick`, `click`, `heavy_click` and `double_click`, play as the device defines them, on levels 1, 2 and 4. Level 3 doesn't play them, as they can't be rendered into an OGG.
 
-- While one plays, the rest of the haptics pauses, as for a pulse. A pulse or effect that starts during it interrupts it.
+- While one plays, the rest of the haptics pauses. A pulse or effect that starts during it interrupts it.
 - `amplitudeScale` multiplies the `scale` of primitives, up to 1. Predefined effects keep their strength unless it is 0.
 - `frequencyOffset` leaves them as they are. `durationScale` moves when they start, but not how long they last.
 - Primitives the device doesn't support play as short amplitude steps. Predefined effects need Android 10.
@@ -100,7 +100,7 @@ val abort = xmlPlayer.play("haptics/buzz.xml", amplitudeScale = 0.5) { /* comple
 
 | Function | Does |
 |---|---|
-| `play(path, hapticSupportLevel, seekMillis, amplitudeScale, frequencyOffset, durationScale, audioVolume, startCallback, completionCallback)` | Plays a file from the assets or the filesystem, and returns what aborts the playback |
+| `play(path, hapticSupportLevel, seekMillis, amplitudeScale, frequencyOffset, durationScale, accuratePulses, audioVolume, startCallback, completionCallback)` | Plays a file from the assets or the filesystem, and returns what aborts the playback |
 | `preload(path, hapticSupportLevel, loadedCallback)` | Loads a file for low-latency playback and keeps it in memory |
 | `unload(path, hapticSupportLevel)`, `unloadAll()` | Unloads preloaded files. `unloadAll` leaves the files of other players loaded |
 | `clearCache()` | Deletes the rendered OGGs and extracted media audio, those of other players too |

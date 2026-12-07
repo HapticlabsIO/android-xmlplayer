@@ -16,8 +16,19 @@ internal interface DeviceVibrator {
     /** The frequency that waveform effects, which set none, vibrate at, in hertz */
     val resonantFrequencyHz: Double
 
-    /** What the engine plays frequencies from 0 to 1 at, which sharpness spans too */
+    /**
+     * What the engine plays frequencies from 0 to 1 at, which sharpness spans too: the frequencies
+     * the device plays, where it tells
+     */
     val frequencyRange: FrequencyRange
+
+    /** Whether the device plays Android's envelope effects */
+    val supportsEnvelopeEffects: Boolean
+
+    /**
+     * @return Whether the device plays [primitive] itself, rather than a fallback
+     */
+    fun supports(primitive: Primitive): Boolean
 
     /**
      * @return How long the device plays [primitive], in milliseconds
@@ -61,6 +72,12 @@ internal class SystemVibrator(context: Context) : DeviceVibrator {
         device.capabilities.resonantFrequency.takeIf { it.isFinite() && it > 0 }?.toDouble() ?: DEFAULT_RESONANT_FREQUENCY_HZ
 
     override val frequencyRange = FrequencyRange.of(device.capabilities)
+
+    override val supportsEnvelopeEffects = device.capabilities.supportsEnvelopeEffects
+
+    override fun supports(primitive: Primitive): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            vibrator.areAllPrimitivesSupported(compositionPrimitiveOf(primitive))
 
     override fun durationMillisOf(primitive: Primitive): Long {
         // 0 for primitives the device doesn't support, which then play as a fallback that lasts as
@@ -134,3 +151,22 @@ internal class SystemVibrator(context: Context) : DeviceVibrator {
         const val DEFAULT_RESONANT_FREQUENCY_HZ = 150.0
     }
 }
+
+/**
+ * @return Whether the device plays all of [xml] as Android parses it. Android's vibrator service
+ * drops all of an effect of which the device can't play a part: an envelope where it has no
+ * envelope effects, a frequency in hertz outside of its range, or a primitive it doesn't support
+ */
+internal fun DeviceVibrator.playsAllOf(xml: VibrationXml): Boolean =
+    listOfNotNull(xml.once, xml.repeating).flatMap { it.events }.all { event ->
+        when (event) {
+            is EnvelopeEvent -> supportsEnvelopeEffects && (event.pitchUnit != PitchUnit.HERTZ || playsAllHertzOf(event))
+            is PrimitiveEvent -> supports(event.primitive)
+            is PredefinedEvent, is StepEvent -> true
+        }
+    }
+
+private fun DeviceVibrator.playsAllHertzOf(envelope: EnvelopeEvent): Boolean =
+    (listOfNotNull(envelope.initialPitch) + envelope.points.map { it.pitch }).all { hertz ->
+        hertz.toDouble() in frequencyRange.minHz..frequencyRange.maxHz
+    }

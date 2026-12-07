@@ -4,8 +4,10 @@ import android.os.Build
 import android.os.VibrationEffect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.hapticlabs.engine.HapticSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -52,5 +54,36 @@ class SystemVibratorTest {
                 vibrator.parseWithAndroid("<vibration-effect><unknown-effect /></vibration-effect>".toByteArray())
             }
         }
+    }
+
+    // Android plays nothing of an effect with a frequency in hertz outside of the device's range
+    @Test
+    fun leavesOutWhatAndroidParsesWhereTheDeviceDoesNotPlayAllOfIt() {
+        assumeTrue("This Android version has no VibrationEffect.parseFromXml", hasAndroidsParser())
+        assumeTrue("The device has no envelope effects", vibrator.supportsEnvelopeEffects)
+        val format = XmlFormat(vibrator)
+        val range = vibrator.frequencyRange
+
+        fun androidEffectOfEnvelopeTo(frequencyHz: Double) = format.decode(
+            textSource(
+                """
+                <vibration-effect>
+                  <waveform-envelope-effect initialFrequencyHz="${range.minHz}">
+                    <control-point amplitude="1" frequencyHz="$frequencyHz" durationMs="100" />
+                    <control-point amplitude="0" frequencyHz="$frequencyHz" durationMs="50" />
+                  </waveform-envelope-effect>
+                </vibration-effect>
+                """.trimIndent()
+            )
+        ).nativeEffect
+
+        assertNotNull(androidEffectOfEnvelopeTo(range.maxHz))
+        assertNull(androidEffectOfEnvelopeTo(range.maxHz + 10))
+    }
+
+    private fun textSource(text: String) = object : HapticSource {
+        override val bytes = text.toByteArray()
+
+        override fun readSibling(relativePath: String) = throw IOException("No siblings")
     }
 }
