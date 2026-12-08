@@ -10,7 +10,7 @@ Add it to your app level `build.gradle.kts`' `dependencies`:
 
 ```kotlin
 dependencies {
-  implementation("io.hapticlabs:xmlplayer:0.1.0")
+  implementation("io.hapticlabs:xmlplayer:0.1.1")
 }
 ```
 
